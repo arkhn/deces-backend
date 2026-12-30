@@ -1,4 +1,5 @@
 import { Queue } from 'bullmq';
+import type { Redis } from 'ioredis';
 import loggerStream from './logger';
 
 const HOUR = 3600 * 1000;
@@ -19,7 +20,8 @@ export const removeOldData = async (queue: Queue, maxAge: number): Promise<void>
       removedJobs = await queue.clean(maxAge, REMOVAL_BATCH_SIZE, state);
     } while (removedJobs.length === REMOVAL_BATCH_SIZE);
   }
-  const client = await queue.client;
+  // The BullMQ type leaves out MINID, but the client behind it is ioredis and accepts it.
+  const client = await queue.client as unknown as Redis;
   await client.xtrim(queue.toKey('events'), 'MINID', Date.now() - maxAge);
 };
 
