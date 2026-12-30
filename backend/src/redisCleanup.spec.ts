@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { Queue, QueueEvents, Worker } from 'bullmq';
+import type { Redis } from 'ioredis';
 import { REMOVAL_BATCH_SIZE, removeOldData } from './redisCleanup';
 import { redisConnection as connection } from './redisConnection';
 
@@ -13,17 +14,19 @@ describe('redisCleanup.ts - Remove old data', () => {
     ? Promise.reject(new Error('expected failure'))
     : Promise.resolve({ lastName: job.data.lastName }), { connection });
 
+  const getClient = async (): Promise<Redis> => await queue.client as unknown as Redis;
+
   const run = async (jobId: string, data: any = {}): Promise<void> => {
     const job = await queue.add(jobId, { lastName: PATIENT, randomKey: 'secret', ...data }, { jobId });
     await job.waitUntilFinished(queueEvents).catch((): void => undefined);
   };
 
   const ageJob = async (jobId: string, state: 'completed'|'failed', age: number): Promise<void> => {
-    await (await queue.client).zadd(queue.toKey(state), Date.now() - age, jobId);
+    await (await getClient()).zadd(queue.toKey(state), Date.now() - age, jobId);
   };
 
   const readEvents = async (): Promise<string> =>
-    JSON.stringify(await (await queue.client).xrange(queue.toKey('events'), '-', '+'));
+    JSON.stringify(await (await getClient()).xrange(queue.toKey('events'), '-', '+'));
 
   beforeAll(async () => {
     await queueEvents.waitUntilReady();
@@ -33,7 +36,7 @@ describe('redisCleanup.ts - Remove old data', () => {
   beforeEach(async () => {
     await queue.clean(0, 0, 'completed');
     await queue.clean(0, 0, 'failed');
-    await (await queue.client).del(queue.toKey('events'));
+    await (await getClient()).del(queue.toKey('events'));
   });
 
   afterAll(async () => {
@@ -69,7 +72,7 @@ describe('redisCleanup.ts - Remove old data', () => {
   });
 
   it('removes a backlog larger than one batch', async () => {
-    const client = await queue.client;
+    const client = await getClient();
     const finishedOn = Date.now() - 2 * HOUR;
     const pipeline = client.pipeline();
     const backlogSize = 2 * REMOVAL_BATCH_SIZE + 1;

@@ -54,7 +54,8 @@ const formatAsJson = (tokens: any, req: any, res: any) => {
       'content-length': +tokens.res(req, res, 'content-length'),
       referrer: tokens.referrer(req, res),
       'user-agent': tokens['user-agent'](req, res),
-      'job': tokens.res(req,res,'Job') && JSON.parse(tokens.res(req,res,'Job'))
+      // Not read with a morgan token: morgan escapes the quotes, and the JSON is no longer valid.
+      'job': res.getHeader('Job') && JSON.parse(res.getHeader('Job'))
     },
   })
 }

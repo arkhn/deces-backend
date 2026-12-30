@@ -16,6 +16,7 @@ describe('webhook.ts - sendWebhook', () => {
       headers: { 'content-type': 'application/json' },
       data: { challenge: 'test-challenge' }
     });
+    vi.mocked(sanitizeUrl).mockReset();
     // Reset webhook registry before each test
     webhookRegistry.clear();
   });
