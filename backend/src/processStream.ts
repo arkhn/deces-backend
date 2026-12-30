@@ -58,8 +58,8 @@ const pipelineAsync:any = promisify(pipeline);
 const stopJob: string[] = [];
 const stopJobReason: StopJobReason[] = [];
 const stopJobError = 'job has been stopped';
-const inputsArray: JobInput[]= []
-const jobQueue = new Queue('jobs',  {
+export const inputsArray: JobInput[]= []
+export const jobQueue = new Queue('jobs',  {
   connection: redisConnection
 });
 
@@ -67,7 +67,7 @@ const chunkEvents = new QueueEvents('chunks', {
   connection: redisConnection
 });
 
-const chunkQueue = new Queue('chunks',  {
+export const chunkQueue = new Queue('chunks',  {
   connection: redisConnection,
   defaultJobOptions: {
     removeOnFail: true
@@ -270,6 +270,10 @@ new Worker('chunks', async (chunkJob: Job) => {
 
 const workerJobs = new Worker('jobs', async (job: Job) => {
   const jobIndex = inputsArray.findIndex(x => x.id === job.id);
+  // BullMQ runs a job again when Redis was down for too long or when the API restarted.
+  if (jobIndex === -1) {
+    throw new Error('input file is lost');
+  }
   const jobFile = inputsArray.splice(jobIndex, 1).pop();
   return await processCsv(job, jobFile);
 }, {
@@ -512,6 +516,10 @@ export const csvHandle = async (request: Request, options: Options): Promise<any
 export const returnBulkResults = async (response: Response, id: string, outputFormat: string, order: string): Promise<void> => {
   const jobId = crypto.createHash('sha256').update(id).digest('hex');
   const job: any = await jobQueue.getJob(jobId);
+  if (!job) {
+    response.status(404).send({msg: 'job doesn\'t exists'});
+    return;
+  }
   const jobsActive = await jobQueue.getJobs(['active'], 0, 100, true);
   const jobStatus = await job.getState();
   if (job && jobStatus === 'completed') {
@@ -646,6 +654,10 @@ export const deleteThreadJob = async (response: Response, id: string): Promise<v
   let job: any= await jobQueue.getJob(jobId)
   if (!job) {
     job = await jobQueue.getJob(id)
+  }
+  if (!job) {
+    response.status(404).send({msg: 'no job found'});
+    return;
   }
   const jobStatus = await job.getState();
   if (job && jobStatus === 'active') {

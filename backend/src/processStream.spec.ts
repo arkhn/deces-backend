@@ -1,5 +1,26 @@
-import { processChunk } from './processStream';
+import { QueueEvents } from 'bullmq';
+import { inputsArray, jobQueue, processChunk } from './processStream';
+import { redisConnection as connection } from './redisConnection';
 import { describe, expect, it } from 'vitest'
+
+describe('processStream.ts - Job without its input file', () => {
+  it('fails, and leaves the file of the other jobs', async () => {
+    const queueEvents = new QueueEvents('jobs', { connection });
+    await queueEvents.waitUntilReady();
+    const waitingInput = { id: 'waiting-job', file: 'waiting-job.in.enc', size: 1, priority: 1 };
+    inputsArray.push(waitingInput);
+
+    const job = await jobQueue.add('lost-job', { randomKey: 'lost-job' }, { jobId: 'lost-job' });
+    const error = await job.waitUntilFinished(queueEvents, 3000).catch((e: Error) => e.message);
+    const remainingInputs = [...inputsArray];
+    inputsArray.length = 0;
+    await job.remove().catch((): void => undefined);
+    await queueEvents.close();
+
+    expect(remainingInputs).toEqual([waitingInput]);
+    expect(error).toBe('input file is lost');
+  });
+});
 
 describe('processStream.ts - Process chunk', () => {
   it('Precise request should return only one result', async () => {
