@@ -503,7 +503,7 @@ export const buildRequest = (requestInput: RequestInput): BodyResponse|ScrolledR
       // --------------------------
       // https://www.elastic.co/guide/en/elasticsearch/reference/7.x/search-request-highlighting.html
 
-      min_score: ((requestInput.fullText && requestInput.fullText.value) ? 5: 0),
+      min_score: 0,
 
       track_total_hits: requestInput.block ? false : true,
       // highlight: {

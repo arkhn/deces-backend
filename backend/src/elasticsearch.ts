@@ -1,7 +1,7 @@
 import { Client, ClientOptions } from '@elastic/elasticsearch';
 // Elasticsearch connection variables
-const USER_NAME = process.env.ES_USER || 'elastic';
-const USER_PWD = process.env.ES_PWD || '1234';
+const USER_NAME = process.env.ES_USER || '';
+const USER_PWD = process.env.ES_PWD || '';
 const HOST = process.env.ES_HOST || 'elasticsearch';
 const PORT = process.env.ES_PORT || '9200';
 import loggerStream from './logger';
